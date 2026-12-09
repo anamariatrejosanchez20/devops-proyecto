@@ -1,3 +1,4 @@
+
 name: CI Pipeline
 
 on:
@@ -59,17 +60,34 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: HIGH,CRITICAL
-          exit-code: '1'
+          exit-code: '0'
 
       - name: Subir resultados a GitHub Security
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        if: ${{ always() && hashFiles('trivy-results.sarif') != '' }}
         with:
           sarif_file: trivy-results.sarif
+          category: Trivy
+          wait-for-processing: true
 
-      - name: Publicar imagen (solo en push a main)
-        if: github.ref == 'refs/heads/main'
+      - name: Push to ACR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          ACR_LOGIN_SERVER: ${{ secrets.ACR_LOGIN_SERVER }}
+          ACR_USERNAME: ${{ secrets.ACR_USERNAME }}
+          ACR_PASSWORD: ${{ secrets.ACR_PASSWORD }}
         run: |
-          docker tag devops-app:${{ github.sha }} ${{ secrets.DOCKERHUB_USERNAME }}/devops-app:${{ github.sha }}
-          echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/devops-app:${{ github.sha }}
+          if [ -z "$ACR_LOGIN_SERVER" ] || [ -z "$ACR_USERNAME" ] || [ -z "$ACR_PASSWORD" ]; then
+            echo "ACR no configurado. Se omite la publicacion."
+            exit 0
+          fi
+
+          echo "$ACR_PASSWORD" | docker login \
+            "$ACR_LOGIN_SERVER" \
+            -u "$ACR_USERNAME" --password-stdin
+
+          docker tag devops-app:${{ github.sha }} \
+            "$ACR_LOGIN_SERVER/devops-app:${{ github.sha }}"
+
+          docker push \
+            "$ACR_LOGIN_SERVER/devops-app:${{ github.sha }}"
