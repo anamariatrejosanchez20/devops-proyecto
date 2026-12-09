@@ -1,5 +1,4 @@
 import signal
-import sys
 import time
 
 # Variable para controlar si se debe detener
