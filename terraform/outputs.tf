@@ -3,7 +3,8 @@ output "resource_group_name" {
   description = "Nombre del Resource Group"
 }
 
-/*output "storage_account_name" {
+/*
+output "storage_account_name" {
   value       = azurerm_storage_account.main.name
   description = "Nombre del Storage Account"
 }
@@ -13,6 +14,7 @@ output "vnet_id" {
   description = "ID de la Virtual Network"
 }
 */
+
 output "aks_name" {
   value       = azurerm_kubernetes_cluster.aks.name
   description = "Nombre del clúster AKS"
@@ -21,4 +23,16 @@ output "aks_name" {
 output "aks_kube_config" {
   value     = azurerm_kubernetes_cluster.aks.kube_config_raw
   sensitive = true
+}
+
+# Lab S43 - Azure Container Registry
+
+output "acr_name" {
+  value       = azurerm_container_registry.acr.name
+  description = "Nombre de Azure Container Registry"
+}
+
+output "acr_login_server" {
+  value       = azurerm_container_registry.acr.login_server
+  description = "Servidor de acceso de Azure Container Registry"
 }

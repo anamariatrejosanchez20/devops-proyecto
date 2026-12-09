@@ -8,7 +8,8 @@ resource "azurerm_resource_group" "main" {
   }
 }
 
-/*resource "azurerm_virtual_network" "main" {
+/*
+resource "azurerm_virtual_network" "main" {
   name                = "vnet-${var.environment}-devops"
   resource_group_name = azurerm_resource_group.main.name
   location            = azurerm_resource_group.main.location
@@ -21,8 +22,8 @@ resource "azurerm_storage_account" "main" {
   location                 = azurerm_resource_group.main.location
   account_tier             = "Standard"
   account_replication_type = "LRS"
-}*/
-
+}
+*/
 resource "azurerm_kubernetes_cluster" "aks" {
   name                = "aks-${var.environment}-devops"
   location            = azurerm_resource_group.main.location
@@ -43,4 +44,27 @@ resource "azurerm_kubernetes_cluster" "aks" {
     environment = var.environment
     project     = "devops-academia"
   }
+}
+resource "azurerm_container_registry" "acr" {
+  name                = "acrdevops${var.environment}${random_string.suffix.result}"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  sku                 = "Basic"
+  admin_enabled       = true
+
+  tags = {
+    environment = var.environment
+    project     = "devops-academia"
+  }
+}
+resource "random_string" "suffix" {
+  length  = 4
+  special = false
+  upper   = false
+  numeric = true
+}
+resource "azurerm_role_assignment" "aks_acr" {
+  scope                = azurerm_container_registry.acr.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_kubernetes_cluster.aks.kubelet_identity[0].object_id
 }
