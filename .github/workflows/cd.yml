@@ -58,6 +58,7 @@ jobs:
             --create-namespace \
             --set image.repository=${{ secrets.ACR_LOGIN_SERVER }}/devops-app \
             --set image.tag=${{ github.event.workflow_run.head_sha }} \
+            --set replicaCount=${{ vars.REPLICA_COUNT }} \
             --wait --timeout 5m
 
   deploy-production:
