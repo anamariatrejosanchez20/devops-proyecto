@@ -23,3 +23,7 @@ terraform.tfstate
 terraform.tfstate.backup
 *.tfvars.local
 .terraform.lock.hcl
+# Planes de Terraform (no subir a GitHub)
+tfplan
+*.tfplan
+*.tfplan.*
