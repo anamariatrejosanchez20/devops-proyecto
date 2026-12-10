@@ -1,40 +1,46 @@
+
 name: CD Pipeline
 
 on:
   workflow_run:
-    workflows: ["CI Pipeline", "Terraform IaC"]
+    workflows: ["CI Pipeline"]
     branches: [main]
     types: [completed]
 
 jobs:
   deploy-staging:
     name: Deploy → Staging
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event.workflow_run.conclusion == 'success' && vars.ENABLE_AKS_DEPLOY == 'true' }}
     runs-on: ubuntu-latest
     environment: staging
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Simular deploy en Staging
         run: |
           echo "========================================="
           echo "  DEPLOY A STAGING"
-          echo "  Versión: ${{ github.sha }}"
+          echo "  Versión: ${{ github.event.workflow_run.head_sha }}"
           echo "  Ambiente: ${{ vars.APP_ENV }}"
           echo "  Réplicas: ${{ vars.REPLICA_COUNT }}"
           echo "========================================="
-          echo "Deploy completado exitosamente en staging"
 
       - name: Verificar configuración del ambiente
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
         run: |
           echo "Ambiente: ${{ vars.APP_ENV }}"
-          echo "DB configurada: ${{ secrets.DB_URL != '' && 'SI' || 'NO' }}"
-          # NUNCA hacer: echo ${{ secrets.DB_URL }}
-          # Los secrets nunca se imprimen en logs
+          if [ -n "$DB_URL" ]; then
+            echo "DB configurada: SI"
+          else
+            echo "DB configurada: NO"
+          fi
 
       - name: Login en Azure
-        uses: azure/login@v1
+        uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
@@ -42,15 +48,16 @@ jobs:
         run: |
           az aks get-credentials \
             --resource-group rg-staging-devops \
-            --name aks-staging-devops
+            --name aks-staging-devops \
+            --overwrite-existing
 
       - name: Helm deploy en Staging
         run: |
           helm upgrade --install devops-app helm/devops-app \
             --namespace staging \
             --create-namespace \
-            --set image.repository=${{ secrets.DOCKERHUB_USERNAME }}/devops-app \
-            --set image.tag=${{ github.sha }} \
+            --set image.repository=${{ secrets.ACR_LOGIN_SERVER }}/devops-app \
+            --set image.tag=${{ github.event.workflow_run.head_sha }} \
             --wait --timeout 5m
 
   deploy-production:
@@ -61,13 +68,27 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
-      - name: Simular deploy en Producción
+      - name: Login en Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Conectar a AKS
         run: |
-          echo "========================================="
-          echo "  DEPLOY A PRODUCCIÓN"
-          echo "  Versión: ${{ github.sha }}"
-          echo "  Ambiente: ${{ vars.APP_ENV }}"
-          echo "  Réplicas: ${{ vars.REPLICA_COUNT }}"
-          echo "========================================="
-          echo "Deploy completado exitosamente en producción"
+          az aks get-credentials \
+            --resource-group rg-staging-devops \
+            --name aks-staging-devops \
+            --overwrite-existing
+
+      - name: Helm deploy Production
+        run: |
+          helm upgrade --install devops-app helm/devops-app \
+            --namespace production \
+            --create-namespace \
+            --set image.repository=${{ secrets.ACR_LOGIN_SERVER }}/devops-app \
+            --set image.tag=${{ github.event.workflow_run.head_sha }} \
+            --set replicaCount=2 \
+            --wait --timeout 5m
